@@ -1,40 +1,43 @@
-#!/usr/bin/env python3
-"""Barcode Generator - Generate Code 128 barcodes as ASCII."""
-import sys
+import argparse
 
-CODE128B = {" ": "11011001100", "!": "11001101100", '"': "11001100110", "#": "10010011000",
-    "0": "10110011100", "1": "10001101100", "2": "10001100110", "3": "11010010000",
-    "4": "11010000100", "5": "11000010100", "6": "10110001000", "7": "10001011000",
-    "8": "10001000110", "9": "11101001100", "A": "11101000100", "B": "11100010100",
-    "C": "11100010010", "D": "11011100100", "E": "11001110100", "F": "11001110010",
-    "G": "11100110100", "H": "11100110010", "I": "11100100110", "J": "11101100100",
-    "K": "11100110100", "L": "11101100010", "M": "11101100010", "N": "11001001000",
-    "O": "10010110000", "P": "11001000010", "Q": "11000100010", "R": "10110010000",
-    "S": "10010010000", "T": "10001001000", "U": "11001001000", "V": "10110000100",
-    "W": "10010000100", "X": "10001000010", "Y": "11000010010", "Z": "11000000110"}
+CODE128_B = {chr(i+32): i for i in range(95)}
+CODE128_B["START"] = 104
+CODE128_B["STOP"] = 106
 
-START_B = "11010010000"
-STOP = "1100011101011"
+PATTERNS = {
+    0: "11011001100", 1: "11001101100", 2: "11001100110", 3: "10010011000",
+    4: "10010001100", 5: "10001001100", 6: "10011001000", 7: "10011000100",
+    8: "10001100100", 9: "11001001000", 10: "11001000100", 11: "11000100100",
+}
 
 def encode(text):
-    bars = START_B
-    for ch in text.upper():
-        bars += CODE128B.get(ch, "10000100010")
-    bars += STOP
-    return bars
+    values = [CODE128_B["START"]]
+    for c in text:
+        if c in CODE128_B: values.append(CODE128_B[c])
+    checksum = values[0]
+    for i, v in enumerate(values[1:], 1):
+        checksum += i * v
+    checksum %= 103
+    values.append(checksum)
+    values.append(CODE128_B["STOP"])
+    return values
 
-def render(bars, height=10):
-    lines = []
+def display(text, height=8):
+    values = encode(text)
+    bar = ""
+    for v in values:
+        if v in PATTERNS: bar += PATTERNS[v]
+        else: bar += "10" * 6
     for _ in range(height):
-        lines.append("".join("█" if b == "1" else " " for b in bars))
-    return "\n".join(lines)
+        print("".join("█" if c == "1" else " " for c in bar))
+    print(f"  {text}")
 
 def main():
-    text = sys.argv[1] if len(sys.argv) > 1 else "HELLO 123"
-    bars = encode(text)
-    print(f"=== Barcode (Code 128) ===\nText: {text}\n")
-    print(render(bars))
-    print(f"\n{''.join(' ' + c + ' ' for c in text):^{len(bars)}}")
+    p = argparse.ArgumentParser(description="Barcode generator")
+    p.add_argument("text")
+    p.add_argument("-H", "--height", type=int, default=6)
+    args = p.parse_args()
+    display(args.text, args.height)
 
 if __name__ == "__main__":
     main()
